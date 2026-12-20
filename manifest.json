@@ -1,0 +1,9 @@
+{
+  "id": "odin-project",
+  "name": "Odin Project",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Local knowledge search and inspection.",
+  "author": "Odin Project",
+  "isDesktopOnly": false
+}
