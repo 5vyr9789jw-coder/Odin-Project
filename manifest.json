@@ -1,9 +1,9 @@
 {
   "id": "odin-project",
   "name": "Odin Project",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.5.0",
-  "description": "Local knowledge search and inspection.",
+  "description": "Interactive 3D brain, local note search and link inspection.",
   "author": "Odin Project",
   "isDesktopOnly": false
 }

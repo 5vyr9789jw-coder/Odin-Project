@@ -1,1 +1,13 @@
-.modal button { } 
+.modal.odin-modal{width:min(96vw,760px);max-height:94dvh;padding:16px;background:#060d1c;color:#dcf6ff;border:1px solid #21425c}
+.odin-modal .modal-content{overflow:auto}
+.odin .od-title{font:600 13px monospace;letter-spacing:2px;color:#81eaff;margin:6px 0 16px}
+.odin .od-row{display:flex;gap:6px;margin:8px 0}
+.odin button,.odin input[type=search]{background:#101f34;color:#ccdfef;border:1px solid #243d55;min-height:42px;border-radius:11px;font-size:13px;padding:5px 9px;box-shadow:none;min-width:0}
+.odin .od-row>*{flex:auto;width:auto}
+.odin .od-row input[type=search]{flex:1}
+.odin button[aria-pressed=true],.odin button:hover{background:#153d50;color:#90faff;border-color:#49c9dc}
+.odin .od-stage{border-radius:18px;border:1px solid #17334c;background:radial-gradient(ellipse,#10345177,transparent 72%),radial-gradient(#26405c88 .7px,transparent 1px) 0 0/18px 18px,#040c19}
+.odin canvas{display:block;width:100%;height:clamp(235px,42dvh,470px);touch-action:none;cursor:grab}
+.odin .od-caption{white-space:pre-line;color:#a5c2d9;font-size:12px;text-align:center;line-height:1.7;margin:10px 0 14px}
+.odin p{font-size:13px;overflow-wrap:anywhere}
+.odin>div:last-child button{white-space:normal;overflow-wrap:anywhere;height:auto;max-width:100%;margin-bottom:6px}
