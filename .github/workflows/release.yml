@@ -1,0 +1,17 @@
+name: Odin release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check main.js
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          gh release create "$version" main.js manifest.json styles.css --target "$GITHUB_SHA" --title "Odin Project $version" --notes "Initial local search and link inspection."
