@@ -1,13 +1,21 @@
-.modal.odin-modal{width:min(96vw,760px);max-height:94dvh;padding:16px;background:#060d1c;color:#dcf6ff;border:1px solid #21425c}
-.odin-modal .modal-content{overflow:auto}
-.odin .od-title{font:600 13px monospace;letter-spacing:2px;color:#81eaff;margin:6px 0 16px}
-.odin .od-row{display:flex;gap:6px;margin:8px 0}
-.odin button,.odin input[type=search]{background:#101f34;color:#ccdfef;border:1px solid #243d55;min-height:42px;border-radius:11px;font-size:13px;padding:5px 9px;box-shadow:none;min-width:0}
-.odin .od-row>*{flex:auto;width:auto}
-.odin .od-row input[type=search]{flex:1}
-.odin button[aria-pressed=true],.odin button:hover{background:#153d50;color:#90faff;border-color:#49c9dc}
-.odin .od-stage{border-radius:18px;border:1px solid #17334c;background:radial-gradient(ellipse,#10345177,transparent 72%),radial-gradient(#26405c88 .7px,transparent 1px) 0 0/18px 18px,#040c19}
-.odin canvas{display:block;width:100%;height:clamp(235px,42dvh,470px);touch-action:none;cursor:grab}
-.odin .od-caption{white-space:pre-line;color:#a5c2d9;font-size:12px;text-align:center;line-height:1.7;margin:10px 0 14px}
-.odin p{font-size:13px;overflow-wrap:anywhere}
-.odin>div:last-child button{white-space:normal;overflow-wrap:anywhere;height:auto;max-width:100%;margin-bottom:6px}
+.workspace-leaf-content[data-type="odin-brain-graph"] .view-content{padding:0!important;overflow:hidden}
+.odin-graph{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at center,#051821,#010507 55%,#000);color:#e5fafb;isolation:isolate}
+.odin-graph canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.odin-graph canvas+canvas{pointer-events:none}
+.odin-graph .og-top,.odin-graph .og-bottom,.odin-graph .og-sheet{position:absolute;left:50%;transform:translateX(-50%);width:min(530px,96%);padding:6px}
+.odin-graph .og-top{top:4px}
+.odin-graph .og-bottom{bottom:max(4px,env(safe-area-inset-bottom));width:min(390px,98%)}
+.odin-graph .og-row{display:flex;align-items:center;gap:5px;margin:4px 0}
+.odin-graph button,.odin-graph input[type=search]{flex:auto;min-width:0;box-shadow:none;background:#111c22ec;border:1px solid #273a42;color:#e5fafb;font-size:13px;border-radius:10px;height:40px;padding:0 8px}
+.odin-graph input[type=search]{width:0;flex:1;font-size:16px}
+.odin-graph button[aria-pressed=true],.odin-graph button:hover{background:#153a42;color:#89fff3;border-color:#50bdb6}
+.odin-graph .og-stats{font-size:12px;color:#a1c1cc;text-align:right;line-height:22px;text-shadow:0 1px 4px black}
+.odin-graph .og-bottom .og-stats{text-align:center}
+.odin-graph .og-sheet{bottom:8px;max-height:48%;overflow:auto;border:1px solid #33545c;border-radius:20px;background:#09141bf7;padding:0 14px 16px;box-shadow:0 6px 34px #0009;overscroll-behavior:contain;overflow-wrap:anywhere}
+.odin-graph .og-sheet[hidden]{display:none}
+.odin-graph .og-sheet>.og-row:first-child{position:sticky;top:0;background:#09141b;padding:8px 0;justify-content:space-between}
+.odin-graph .og-sheet strong{min-width:0;max-height:60px;overflow:auto}
+.odin-graph .og-sheet strong+button{flex:none}
+.odin-graph .og-sheet>button{display:block;width:100%;margin:5px 0;white-space:normal;height:auto;min-height:42px;text-align:left}
+.odin-graph .og-body{white-space:pre-wrap;user-select:text;line-height:1.7;font-size:15px;padding-top:10px}
+@media(max-height:510px){.odin-graph .og-stats{display:none}.odin-graph .og-top{left:4px;transform:none;width:min(310px,55%)}.odin-graph .og-bottom{right:4px;left:auto;transform:none;width:min(300px,48%)}}
