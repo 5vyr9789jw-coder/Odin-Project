@@ -30,40 +30,56 @@ class Brain extends ItemView{
 
 // Paired folded cortical surfaces with an inferior temporal lobe.
 function cortex(i,n,angle,level){
-  const side=i%2?1:-1,u=angle??(i*2.39996323),v=level??(1-2*(i+.5)/n)
-  const w=Math.sqrt(1-v*v),x=w*Math.cos(u),z=w*Math.sin(u)
-  const fold=Math.sin(13*x+3*Math.sin(6*v+4*z))+Math.sin(14*v+3*Math.cos(6*z-x*3))+Math.cos(13*z+4*x)
-  const r=1-.095*Math.exp(-fold*fold*3)-.065*Math.exp(-((v-.22+x*.24)**2)*95)*Math.max(0,1-x*x*3)
-  return [1.21*x*r,v*.69*r-.14+.095*x+.18*Math.max(0,v)*Math.exp(-((x+.19)**2)*8),side*(.47+.455*z*r)*(1-.15*x*x)]
+  // Longitudinal stations, each with an arched outer wall and a flat medial face.
+  const side=i%2?1:-1
+  const x=level??(2*((Math.floor(i/2)+.5)/Math.ceil(n/2))-1)
+  const t=angle??Math.PI*((Math.floor(i/2)*.61803398875+.25)%1)
+  const {sin,cos,exp,pow,max}=Math
+  const arch=pow(max(0,1-x*x),.42)
+  const y=-cos(t),lateral=pow(max(0,sin(t)),.86)
+  const temporal=exp(-((x+.13)**2)*6)*max(0,y)
+  const sylvian=exp(-((y-.22+.39*x+.05*sin(7*x))**2)*100-3.5*x*x)
+  const central=exp(-((x+.15*y-.04+.025*sin(9*y))**2)*260)*max(0,.35-y)
+  const groove=sin(14*x+3*sin(4*t+x*2))+cos(13*t+2*sin(7*x))+.45*sin(23*x+8*t)
+  const r=1-.065*exp(-groove*groove*4)-lateral*(.096*sylvian+.068*central)
+  const width=1.012*arch*lateral*(1+.11*y+.035*x+.075*temporal)*r
+  const height=.81*arch*y*r-.035*arch*lateral+.11*temporal*arch
+  return [1.18*x-.055*arch*temporal,height-.18+.135*x-.155*max(0,y)*arch-.14*max(0,y)*arch*exp(-((x+.62)**2)*28)+.065*arch*exp(-lateral*lateral*85)*max(0,-y),side*(.018+width)]
 }
 function anatomy(){
   const lines=[]
-  for(let side=0;side<2;side++)for(let j=1;j<35;j++){
-    let last
-    for(let k=0;k<=88;k++){
-      const angle=k*Math.PI/44
-      const p=cortex(side,2,angle,Math.cos(j*Math.PI/35+.032*Math.sin(angle*5+j*.4)))
-      if(last)lines.push([last,p])
-      last=p
+  for(let side=0;side<2;side++){
+    for(let j=0;j<=52;j++){
+      let last
+      for(let k=0;k<=86;k++){
+        const x=-Math.cos(k*Math.PI/86),v=j*Math.PI/52
+        const p=cortex(side,2,v+.053*Math.sin(v)*Math.sin(10*x+v*4),x)
+        if(last)lines.push([last,p])
+        last=p
+      }
     }
-  }
-  for(let i=0;i<3600;i++){
-    const p=cortex(i,3600)
-    lines.push([p,[p[0]+.012,p[1]-.005,p[2]]])
+    for(let j=1;j<30;j++){
+      let last
+      for(let k=0;k<=45;k++){
+        const p=cortex(side,2,k*Math.PI/45,-Math.cos(j*Math.PI/30))
+        if(last)lines.push([last,p])
+        last=p
+      }
+    }
   }
   for(let s of [-1,1])for(let j=1;j<18;j++){
     const v=j*Math.PI/18
     let last
     for(let k=0;k<=40;k++){
       const u=k*Math.PI/20
-      const p=[.54+.39*Math.sin(v)*Math.cos(u),.41+.25*Math.cos(v)+.045*Math.cos(u),s*(.18+.21*Math.sin(v)*Math.sin(u))]
+      const p=[.55+.43*Math.sin(v)*Math.cos(u),.55+.265*Math.cos(v)+.054*Math.sin(v)*Math.cos(u)+.055*Math.sin(v)*Math.sin(u),s*(.383+.37*Math.sin(v)*Math.sin(u))]
       if(last)lines.push([last,p])
       last=p
     }
   }
   for(let j=0;j<22;j++){
     const t=j*Math.PI/11
-    lines.push([[.14+.14*Math.cos(t),.24,.16*Math.sin(t)],[.26+.085*Math.cos(t),.88,.09*Math.sin(t)]])
+    lines.push([[.14+.14*Math.cos(t),.24,.16*Math.sin(t)],[.26+.085*Math.cos(t),1.01,.09*Math.sin(t)]])
   }
   return lines
 }
@@ -106,7 +122,7 @@ function graph(view,root){
   }
   appearance();hint()
   const mesh=anatomy(), fingers=new Map()
-  let nodes=[],edges=[],rank=[],chosen=null,yaw=-.46,pitch=-.3,zoom=1,dx=0,dy=0
+  let nodes=[],edges=[],rank=[],chosen=null,yaw=Math.PI/2,pitch=-.07,zoom=1,dx=0,dy=0
   let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,labels=true
   let disposed=false,seq=0,raf=0,timer,dirty=true,last=0,paths=[],tap,preview=null
   function button(el,text,fn){
@@ -234,7 +250,7 @@ function graph(view,root){
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;zoom=next;invalidate()
   }
   button(bar,'−',()=>scale(.8));button(bar,'＋',()=>scale(1.25))
-  button(bar,'リセット',()=>{yaw=-.46;pitch=-.3;zoom=1;dx=dy=0;invalidate()})
+  button(bar,'リセット',()=>{yaw=Math.PI/2;pitch=-.07;zoom=1;dx=dy=0;invalidate()})
   const play=button(bar,playing?'信号停止':'信号再生',()=>{playing=!playing;play.setText(playing?'信号停止':'信号再生');invalidate()})
   const gap=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1
   canvas.onpointerdown=e=>{
@@ -280,10 +296,10 @@ function graph(view,root){
       }
     }
     for(const c of [ctx,fx]){c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h)}
-    const size=Math.min(w/2.75,Math.max(110,h-155)/2.2)*zoom
+    const size=Math.min(w/2.60,Math.max(110,h-180)/2.64)*zoom
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch)
     function project([x,y,z]){
-      const t=z*a-x*b,Z=t*c+y*d,k=size*5/(5-Z)
+      const t=z*a-x*b,Z=t*c+y*d,k=size*10/(10-Z)
       return [w/2+dx+(x*a+z*b)*k,h/2+dy+12+(y*c-t*d)*k,Z]
     }
     ctx.globalCompositeOperation='lighter'
@@ -378,3 +394,4 @@ function graph(view,root){
   const observer=new ResizeObserver(invalidate);observer.observe(root)
   return ()=>{disposed=true;release();seq++;clearTimeout(timer);observer.disconnect();cancelAnimationFrame(raf);for(const [obj,ref] of refs)obj.offref(ref)}
 }
+
