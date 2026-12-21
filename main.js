@@ -1,4 +1,4 @@
-const {Plugin,ItemView}=require('obsidian')
+const {Plugin,ItemView,MarkdownRenderer,Component}=require('obsidian')
 const TYPE='odin-brain-graph'
 module.exports=class Odin extends Plugin{
   onload(){
@@ -34,7 +34,7 @@ function cortex(i,n,angle,level){
   const w=Math.sqrt(1-v*v),x=w*Math.cos(u),z=w*Math.sin(u)
   const fold=Math.sin(13*x+3*Math.sin(6*v+4*z))+Math.sin(14*v+3*Math.cos(6*z-x*3))+Math.cos(13*z+4*x)
   const r=1-.095*Math.exp(-fold*fold*3)-.065*Math.exp(-((v-.22+x*.24)**2)*95)*Math.max(0,1-x*x*3)
-  return [1.09*x*r,v*.69*r-.14+.095*x+.18*Math.max(0,v)*Math.exp(-((x+.19)**2)*8),side*(.36+.35*z*r)*(1-.15*x*x)]
+  return [1.21*x*r,v*.69*r-.14+.095*x+.18*Math.max(0,v)*Math.exp(-((x+.19)**2)*8),side*(.47+.455*z*r)*(1-.15*x*x)]
 }
 function anatomy(){
   const lines=[]
@@ -76,10 +76,35 @@ function graph(view,root){
   const input=search.createEl('input',{attr:{type:'search',placeholder:'ノートを検索','aria-label':'全文検索'}})
   const stats=top.createDiv({cls:'og-stats'})
   const bottom=root.createDiv({cls:'og-bottom'})
-  bottom.createDiv({cls:'og-stats',text:'● で本文　ドラッグで回転　2本指で移動・拡大'})
+  const help=bottom.createDiv({cls:'og-stats'})
+  function hint(){help.setText((prefs.direct?'● で開く':'● でプレビュー')+'　ドラッグで回転　2本指で移動・拡大')}
   const bar=bottom.createDiv({cls:'og-row'})
   const sheet=root.createDiv({cls:'og-sheet'})
   sheet.hidden=true
+  const prefs={brightness:100,direct:false,fields:false,heading:'#ffda57',ink:'#fff5d9'}
+  const key='odin.graph.v4'
+  try{Object.assign(prefs,view.app.loadLocalStorage(key)||{})}catch{}
+  function save(){try{view.app.saveLocalStorage(key,prefs)}catch{}}
+  let renderer
+  function release(){if(renderer){renderer.unload();renderer=null}}
+  const palette=['#ffdb47','#7cddff','#ff9564','#b9f58b','#c59aff','#ff90c0','#4df1cc']
+  function field(f){
+    const data=cache.getFileCache?.(f)?.frontmatter||{}
+    const group=data['分野']||data.field||data.category||(Array.isArray(data.tags)?data.tags[0]:data.tags)||f.path.split('/').slice(0,-1)[0]
+    return String(Array.isArray(group)?group[0]:group||'未分類')
+  }
+  function tint(name){
+    if(!prefs.fields||name==='未分類')return palette[0]
+    let h=0
+    for(const c of name)h=(Math.imul(h,31)+c.codePointAt(0))>>>0
+    return palette[1+h%6]
+  }
+  function appearance(){
+    root.style.setProperty('--og-heading',prefs.heading)
+    root.style.setProperty('--og-ink',prefs.ink)
+    for(const layer of [canvas,pulse])layer.style.filter='brightness('+prefs.brightness+'%)'
+  }
+  appearance();hint()
   const mesh=anatomy(), fingers=new Map()
   let nodes=[],edges=[],rank=[],chosen=null,yaw=-.46,pitch=-.3,zoom=1,dx=0,dy=0
   let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,labels=true
@@ -93,7 +118,7 @@ function graph(view,root){
   }
   function refresh(){
     const files=vault.getMarkdownFiles().slice().sort((a,b)=>a.path.localeCompare(b.path))
-    nodes=files.map((f,i)=>({f,p:cortex(i,files.length),links:new Set()}))
+    nodes=files.map((f,i)=>({f,group:field(f),p:cortex(i,files.length),links:new Set()}))
     const lookup=new Map(nodes.map(n=>[n.f.path,n]))
     edges=[]
     for(const a of nodes)for(const path of Object.keys(cache.resolvedLinks[a.f.path]||{})){
@@ -111,10 +136,10 @@ function graph(view,root){
   const update=()=>{clearTimeout(timer);timer=setTimeout(refresh,350)}
   const refs=[[cache,'resolved'],[vault,'create'],[vault,'delete'],[vault,'rename']].map(([obj,key])=>[obj,obj.on(key,update)])
   function close(){
-    seq++;chosen=null;preview=null;sheet.hidden=true;sheet.empty();invalidate()
+    release();seq++;chosen=null;preview=null;sheet.hidden=true;sheet.empty();invalidate()
   }
   function panel(title){
-    const token=++seq
+    release();const token=++seq
     sheet.empty();sheet.hidden=false;sheet.scrollTop=0
     const header=sheet.createDiv({cls:'og-row'})
     header.createEl('strong',{text:title});button(header,'閉じる',close)
@@ -124,17 +149,24 @@ function graph(view,root){
     for(const n of items.slice(0,100))button(sheet,n.f.path,()=>show(n,true))
   }
   async function show(n,focus=false){
+    if(prefs.direct){close();await workspace.getLeaf('tab').openFile(n.f);return}
     chosen=n;preview=n.f
     if(focus){dx=dy=0;zoom=1}
     const id=panel(n.f.basename)
+    const group=sheet.createDiv({text:'● '+n.group})
+    group.style.color=tint(n.group)
     const actions=sheet.createDiv({cls:'og-row'})
     button(actions,'ノートを開く',()=>workspace.getLeaf('tab').openFile(n.f))
     button(actions,'関連 '+n.links.size,()=>{panel('関連ノート');list([...n.links])})
-    const body=sheet.createDiv({cls:'og-body',text:'読み込み中…'})
+    const body=sheet.createDiv({cls:'og-body markdown-rendered',text:'読み込み中…'})
     invalidate()
     try{
       const text=await vault.cachedRead(n.f)
-      if(seq===id)body.setText(text||'本文は空です')
+      if(seq!==id)return
+      body.empty()
+      renderer=new Component()
+      renderer.load()
+      await MarkdownRenderer.render(view.app,text||'本文は空です',body,n.f.path,renderer)
     }catch{if(seq===id)body.setText('ノートを読み込めませんでした')}
   }
   const norm=s=>s.normalize('NFKC').toLowerCase()
@@ -157,8 +189,24 @@ function graph(view,root){
   }
   button(search,'検索',find)
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)find()}
-  button(search,'その他',()=>{
-    panel('ツール')
+  button(row,'設定',()=>{
+    panel('表示と操作')
+    function setting(title,key,type){
+      const wrap=sheet.createEl('label',{cls:'og-row'})
+      wrap.createEl('span',{text:title})
+      const control=wrap.createEl('input',{attr:{type}})
+      if(type==='checkbox')control.checked=prefs[key]
+      else control.value=prefs[key]
+      control.oninput=()=>{
+        prefs[key]=type==='checkbox'?control.checked:control.value
+        appearance();save();invalidate()
+        if(key==='direct')hint()
+      }
+    }
+    setting('タップですぐノートを開く','direct','checkbox')
+    setting('分野ごとに色分け','fields','checkbox')
+    setting('見出しの色','heading','color')
+    setting('本文の色','ink','color')
     button(sheet,'関連ノート',()=>{
       const n=nodes.find(n=>n.f===(preview||view.previous))
       panel(n?'関連ノート':'先に点を選んでください')
@@ -173,12 +221,12 @@ function graph(view,root){
       status.setText(count+' 件（最大100項目表示）')
     })
   })
-  const presets=[['3D',-.46,-.3],['側面',0,0],['上面',0,-Math.PI/2],['正面',Math.PI/2,0]]
-  const views=presets.map(([name,y,p],i)=>button(row,name,()=>{
-    yaw=y;pitch=p;zoom=1;dx=dy=0;mark(i);invalidate()
-  }))
-  function mark(i){views.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))}
-  mark(0)
+  row.createEl('span',{text:'明るさ'})
+  const light=row.createEl('input',{attr:{type:'range',min:'25',max:'200',step:'5','aria-label':'明るさ'}})
+  light.value=prefs.brightness
+  const level=row.createEl('span',{text:prefs.brightness+'%'})
+  light.oninput=()=>{prefs.brightness=Number(light.value);level.setText(light.value+'%');appearance()}
+  light.onchange=save
   const label=button(row,'名称',()=>{labels=!labels;label.setAttribute('aria-pressed',String(labels));invalidate()})
   label.setAttribute('aria-pressed','true')
   function scale(k,x=0,y=0){
@@ -186,7 +234,7 @@ function graph(view,root){
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;zoom=next;invalidate()
   }
   button(bar,'−',()=>scale(.8));button(bar,'＋',()=>scale(1.25))
-  button(bar,'リセット',()=>views[0].click())
+  button(bar,'リセット',()=>{yaw=-.46;pitch=-.3;zoom=1;dx=dy=0;invalidate()})
   const play=button(bar,playing?'信号停止':'信号再生',()=>{playing=!playing;play.setText(playing?'信号停止':'信号再生');invalidate()})
   const gap=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1
   canvas.onpointerdown=e=>{
@@ -204,7 +252,7 @@ function graph(view,root){
       scale(gap(pair)/gap(before),(pair[0].clientX+pair[1].clientX-r.width)/2-r.left,(pair[0].clientY+pair[1].clientY-r.height)/2-r.top)
     }else if(fingers.size===1){
       if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<6)return
-      tap=null;mark(-1);yaw+=x*.009;pitch=Math.max(-1.57,Math.min(1.57,pitch-y*.009));invalidate()
+      tap=null;yaw+=x*.009;pitch=Math.max(-1.57,Math.min(1.57,pitch-y*.009));invalidate()
     }
   }
   canvas.onpointercancel=e=>{tap=null;fingers.delete(e.pointerId)}
@@ -232,7 +280,7 @@ function graph(view,root){
       }
     }
     for(const c of [ctx,fx]){c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h)}
-    const size=Math.min(w/2.57,Math.max(110,h-155)/2.2)*zoom
+    const size=Math.min(w/2.75,Math.max(110,h-155)/2.2)*zoom
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch)
     function project([x,y,z]){
       const t=z*a-x*b,Z=t*c+y*d,k=size*5/(5-Z)
@@ -244,7 +292,7 @@ function graph(view,root){
       const [x,y]=project(p),[X,Y]=project(q)
       ctx.moveTo(x,y);ctx.lineTo(X,Y)
     }
-    ctx.strokeStyle='#56dad933';ctx.lineWidth=.78;ctx.stroke()
+    ctx.strokeStyle='#ffd74442';ctx.lineWidth=.78;ctx.stroke()
     for(const n of nodes)n.screen=project(n.p)
     paths=[]
     const stride=Math.max(1,Math.ceil(edges.length/60))
@@ -256,7 +304,7 @@ function graph(view,root){
       const [u,v]=mid
       ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(u,v,X,Y)
       ctx.lineWidth=active?1.45:.6
-      ctx.strokeStyle=active?'#79fffbc9':chosen?'#47bac90e':z+Z>0?'#56d7ff39':'#4982bc22'
+      ctx.strokeStyle=active?'#53fff2ca':chosen?'#d896240e':tint(s.group)+(z+Z>0?'33':'19')
       ctx.stroke()
       if(active||(!chosen&&index++%stride===0))paths.push([x,y,u,v,X,Y])
     }
@@ -267,18 +315,26 @@ function graph(view,root){
       const hot=n===chosen,near=chosen?.links.has(n)
       const r=hot?6:Math.min(5,(crowded?1.35:2.6)+Math.log2(1+n.links.size)*.28)*Math.min(2,Math.sqrt(zoom))
       ctx.globalAlpha=chosen&&!hot&&!near ? .18:Math.min(1,.68+.5*z+(near ? .4:0))
-      const color=hot?'#ffcf71':n.p[2]<0?'#72baff':'#68ffeb'
-      if(zoom>1.65||hot||near){
-        ctx.strokeStyle=color+'80';ctx.lineWidth=.85;ctx.beginPath()
-        for(let j=0;j<6;j++){
-          const angle=j*1.047+n.p[0]*18,L=r*2.7
-          const ex=x+L*Math.cos(angle),ey=y+L*Math.sin(angle)
-          ctx.moveTo(x,y);ctx.lineTo(ex,ey)
-          for(const q of [-.52,.52]){
-            ctx.moveTo(ex,ey);ctx.lineTo(ex+L*.68*Math.cos(angle+q),ey+L*.68*Math.sin(angle+q))
+      const color=hot?'#ff718e':near?'#54ffe9':tint(n.group)
+      if(zoom>1.55||hot||near||n.links.size>14){
+        const L=r*(2.2+Math.min(zoom,5)*.6)
+        ctx.strokeStyle=color+'95';ctx.lineCap='round'
+        for(let depth=0;depth<3;depth++){
+          ctx.lineWidth=(hot?1.8:1.1)/(depth+1)
+          ctx.beginPath()
+          function twig(px,py,angle,len,d,seed){
+            const bend=Math.sin(seed*13)*.54
+            const ex=px+len*Math.cos(angle+bend),ey=py+len*Math.sin(angle+bend)
+            if(d===depth){
+              ctx.moveTo(px,py);ctx.quadraticCurveTo(px+len*.65*Math.cos(angle),py+len*.65*Math.sin(angle),ex,ey)
+            }else{
+              twig(ex,ey,angle+bend+.38,len*.64,d+1,seed+1)
+              twig(ex,ey,angle+bend-.61,len*.49,d+1,seed+4)
+            }
           }
+          for(let j=0;j<5;j++)twig(x,y,j*1.257+n.p[0]*13,L*(.85+.3*Math.sin(j+z)),0,j+n.p[1])
+          ctx.stroke()
         }
-        ctx.stroke()
       }
       for(const [k,col] of [[3,color+'16'],[1.6,color+'47'],[1,color],[.48,'#ffffff']]){
         ctx.beginPath();ctx.fillStyle=col;ctx.arc(x,y,r*k,0,Math.PI*2);ctx.fill()
@@ -297,8 +353,8 @@ function graph(view,root){
       if(x<0||x>w||y<top.offsetHeight+42||y>h-bottom.offsetHeight-12)continue
       if(boxes.some(([l,r,t])=>l<right+6&&r>left-6&&Math.abs(y-t)<26))continue
       boxes.push([left,right,y])
-      ctx.fillStyle='#06151ee6';ctx.fillRect(left,y-34,width,21)
-      ctx.fillStyle=n===chosen?'#ffe1a7':'#dbffff';ctx.fillText(title,left+7,y-19)
+      ctx.fillStyle='#161107eb';ctx.fillRect(left,y-34,width,21)
+      ctx.fillStyle=n===chosen?'#ff91af':prefs.ink;ctx.fillText(title,left+7,y-19)
     }
   }
   function frame(now){
@@ -312,7 +368,7 @@ function graph(view,root){
         const [x,y,u,v,X,Y]=paths[i]
         const t=(now/2700+i*.618)%1,s=1-t
         const px=s*s*x+2*s*t*u+t*t*X,py=s*s*y+2*s*t*v+t*t*Y
-        for(const [r,col] of [[5,'#49faff30'],[1.6,'#cafffb']]){
+        for(const [r,col] of [[5,'#ffcb303d'],[1.6,'#fffaaf']]){
           fx.beginPath();fx.fillStyle=col;fx.arc(px,py,r,0,7);fx.fill()
         }
       }
@@ -320,5 +376,5 @@ function graph(view,root){
     raf=requestAnimationFrame(frame)
   }
   const observer=new ResizeObserver(invalidate);observer.observe(root)
-  return ()=>{disposed=true;seq++;clearTimeout(timer);observer.disconnect();cancelAnimationFrame(raf);for(const [obj,ref] of refs)obj.offref(ref)}
+  return ()=>{disposed=true;release();seq++;clearTimeout(timer);observer.disconnect();cancelAnimationFrame(raf);for(const [obj,ref] of refs)obj.offref(ref)}
 }
