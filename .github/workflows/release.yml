@@ -1,9 +1,6 @@
 name: Odin release
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [manifest.json]
 permissions:
   contents: write
 jobs:
@@ -17,4 +14,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./manifest.json').version")
-          gh release create "$version" main.js manifest.json styles.css --target "$GITHUB_SHA" --title "Odin Project $version" --notes "Rounded cerebral hemispheres and frontal default view."
+          gh release create "$version" main.js manifest.json styles.css --target "$GITHUB_SHA" --title "Odin Project $version" --notes "Initial local search and link inspection."
