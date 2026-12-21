@@ -151,29 +151,55 @@ function graph(view,root){
   refresh()
   const update=()=>{clearTimeout(timer);timer=setTimeout(refresh,350)}
   const refs=[[cache,'resolved'],[vault,'create'],[vault,'delete'],[vault,'rename']].map(([obj,key])=>[obj,obj.on(key,update)])
+  const trail=[]
+  let flight=null
+  function clearRoute(){flight=null;trail.length=0}
+  function snapshot(n){
+    return {file:n.f,scroll:sheet.scrollTop,dx,dy,yaw,pitch,zoom}
+  }
+  function back(){
+    const state=trail.pop()
+    if(!state)return close()
+    const n=nodes.find(item=>item.f===state.file)
+    if(!n)return back()
+    flight=null
+    ;({dx,dy,yaw,pitch,zoom}=state)
+    return show(n,false,state)
+  }
+  function related(n){
+    flight=null
+    trail.push(snapshot(n))
+    panel('関連ノート',true,true)
+    list([...n.links],true)
+  }
   function close(){
+    clearRoute()
     release();seq++;chosen=null;preview=null;sheet.hidden=true;sheet.empty();invalidate()
   }
-  function panel(title){
+  function panel(title,keep=false,listing=false){
+    if(!keep)clearRoute()
     release();const token=++seq
     sheet.empty();sheet.hidden=false;sheet.scrollTop=0
     const header=sheet.createDiv({cls:'og-row'})
-    header.createEl('strong',{text:title});button(header,'閉じる',close)
+    if(trail.length)button(header,'戻る',back)
+    header.createEl('strong',{text:title})
+    if(!listing)button(header,'閉じる',close)
     return token
   }
-  function list(items){
-    for(const n of items.slice(0,100))button(sheet,n.f.path,()=>show(n,true))
+  function list(items,linked=false){
+    for(const n of items.slice(0,100))button(sheet,n.f.path,()=>show(n,true,null,linked))
   }
-  async function show(n,focus=false){
-    if(prefs.direct){close();await workspace.getLeaf('tab').openFile(n.f);return}
+  async function show(n,focus=false,state=null,linked=false){
+    if(!linked&&!state)clearRoute()
+    if(prefs.direct&&!state&&!linked){close();await workspace.getLeaf('tab').openFile(n.f);return}
     chosen=n;preview=n.f
-    if(focus){dx=dy=0;zoom=1}
-    const id=panel(n.f.basename)
+    const id=panel(n.f.basename,true)
+    if(focus)flight={x:dx,y:dy,start:null}
     const group=sheet.createDiv({text:'● '+n.group})
     group.style.color=tint(n.group)
     const actions=sheet.createDiv({cls:'og-row'})
     button(actions,'ノートを開く',()=>workspace.getLeaf('tab').openFile(n.f))
-    button(actions,'関連 '+n.links.size,()=>{panel('関連ノート');list([...n.links])})
+    button(actions,'関連 '+n.links.size,()=>related(n))
     const body=sheet.createDiv({cls:'og-body markdown-rendered',text:'読み込み中…'})
     invalidate()
     try{
@@ -183,6 +209,7 @@ function graph(view,root){
       renderer=new Component()
       renderer.load()
       await MarkdownRenderer.render(view.app,text||'本文は空です',body,n.f.path,renderer)
+      if(seq===id&&state)sheet.scrollTop=state.scroll
     }catch{if(seq===id)body.setText('ノートを読み込めませんでした')}
   }
   const norm=s=>s.normalize('NFKC').toLowerCase()
@@ -225,8 +252,9 @@ function graph(view,root){
     setting('本文の色','ink','color')
     button(sheet,'関連ノート',()=>{
       const n=nodes.find(n=>n.f===(preview||view.previous))
-      panel(n?'関連ノート':'先に点を選んでください')
-      if(n)list([...n.links])
+      if(n&&preview){sheet.scrollTop=0;related(n)}
+      else if(n){panel('関連ノート');list([...n.links],true)}
+      else panel('先に点を選んでください')
     })
     button(sheet,'未解決リンクを検査',()=>{
       panel('未解決リンク')
@@ -246,14 +274,16 @@ function graph(view,root){
   const label=button(row,'名称',()=>{labels=!labels;label.setAttribute('aria-pressed',String(labels));invalidate()})
   label.setAttribute('aria-pressed','true')
   function scale(k,x=0,y=0){
+    flight=null
     const next=Math.max(.5,Math.min(12,zoom*k))
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;zoom=next;invalidate()
   }
   button(bar,'−',()=>scale(.8));button(bar,'＋',()=>scale(1.25))
-  button(bar,'リセット',()=>{yaw=Math.PI/2;pitch=-.07;zoom=1;dx=dy=0;invalidate()})
+  button(bar,'リセット',()=>{flight=null;yaw=Math.PI/2;pitch=-.07;zoom=1;dx=dy=0;invalidate()})
   const play=button(bar,playing?'信号停止':'信号再生',()=>{playing=!playing;play.setText(playing?'信号停止':'信号再生');invalidate()})
   const gap=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1
   canvas.onpointerdown=e=>{
+    flight=null
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)
     tap=fingers.size===1?e:null
   }
@@ -287,7 +317,7 @@ function graph(view,root){
     if(hit)show(hit);else close()
   }
   canvas.onwheel=e=>{e.preventDefault();const r=canvas.getBoundingClientRect();scale(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)}
-  function draw(){
+  function draw(now){
     const w=root.clientWidth,h=root.clientHeight,dpr=Math.min(2,devicePixelRatio)
     if(!w||!h){paths=[];return}
     for(const c of [canvas,pulse]){
@@ -302,6 +332,17 @@ function graph(view,root){
       const t=z*a-x*b,Z=t*c+y*d,k=size*10/(10-Z)
       return [w/2+dx+(x*a+z*b)*k,h/2+dy+12+(y*c-t*d)*k,Z]
     }
+    if(flight&&chosen){
+      const f=flight
+      if(f.start===null)f.start=now
+      const t=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-f.start)/620)
+      const ease=t*t*(3-2*t)
+      const [x,y]=project(chosen.p)
+      const upper=top.offsetHeight+12,lower=h-sheet.offsetHeight-16
+      dx=f.x+(w/2-x+dx-f.x)*ease
+      dy=f.y+((upper+lower)/2-y+dy-f.y)*ease
+      if(t>=1)flight=null
+    }else flight=null
     ctx.globalCompositeOperation='lighter'
     ctx.beginPath()
     for(const [p,q] of mesh){
@@ -375,7 +416,8 @@ function graph(view,root){
   }
   function frame(now){
     raf=0
-    if(dirty){draw();dirty=false;last=0}
+    if(dirty||flight){draw(now);dirty=false;last=0}
+    if(flight){raf=requestAnimationFrame(frame);return}
     if(!playing||!paths.length||disposed)return
     if(now-last>=40){
       last=now;fx.clearRect(0,0,pulse.width,pulse.height)

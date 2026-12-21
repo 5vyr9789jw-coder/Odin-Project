@@ -34,3 +34,5 @@
 .odin-graph .og-body mark{background:#ffdb62;color:#231902}
 .odin-graph .og-body :is(p,li,strong){color:var(--og-ink)}
 .odin-graph .og-sheet>.og-row:first-child{z-index:2}
+
+.odin-graph .og-sheet>.og-row:first-child button{flex:none}

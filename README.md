@@ -1,4 +1,4 @@
-# Odin Project 0.4.1
+# Odin Project 0.4.2
 
 Obsidian の保管庫の .obsidian/plugins/odin-project/ に main.js、manifest.json、styles.css を配置し、プラグインを再読み込みします。脳アイコンまたは「Odin Projectを開く」で独立した Brain Graph タブを開きます。
 
@@ -10,3 +10,5 @@ Obsidian の保管庫の .obsidian/plugins/odin-project/ に main.js、manifest.
 明るさは25〜200%。設定からタップ時の直接移動、分野別の色、見出しと本文の色を変更できます。分野はプロパティの「分野」、field、category、tags の先頭、最上位フォルダの順で判定します。色は有限のため別分野で重なる場合があります。選択中の点はピンク、関連する点はミント色です。
 
 初期視点とリセットは正面。左右の半球の断面、側頭葉、小脳の形状を調整しています。
+
+関連一覧からノートを選ぶと、倍率と角度を維持して点まで移動します。「戻る」で前の本文と視点に戻ります。端末の動きを減らす設定では即時移動します。
